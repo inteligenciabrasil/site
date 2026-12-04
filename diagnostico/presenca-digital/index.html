@@ -90,7 +90,7 @@
                 </div>
 
                 <div class="lead-form-wrapper">
-                    <form id="diagForm" action="https://script.google.com/a/inteligenciabrasil.seg.br/macros/s/AKfycbzzkHQxLsw0M5wU1LF2maVkF_piJiERJU34NCzE9g/exec" method="POST" data-validate>
+                    <form id="diagForm" action="https://script.google.com/a/inteligenciabrasil.seg.br/macros/s/AKfycbzzkHQxLsw0M5wU1LF2maVkF_piJiERJU34NCzE9g/exec" method="POST">
 
                         <input type="hidden" name="ip" id="ip">
                         <input type="hidden" name="fpr" id="fpr">
@@ -512,7 +512,7 @@
         });
         // 'pageshow' cobre as duas ordens possiveis: restauracao do bfcache (sem reexecutar
         // script) e restauracao de valores que chegue depois deste script.
-        addEventListener('pageshow', function () { revelacoes.forEach(function (s) { s(); }); });
+        addEventListener('pageshow', function () { revelacoes.concat(requireOne).forEach(function (s) { s(); }); });
 
         // 'required' num checkbox exige aquela caixa, nao o grupo, e o HTML nao tem equivalente
         // nativo para "ao menos uma". setCustomValidity na primeira caixa faz o proprio navegador
