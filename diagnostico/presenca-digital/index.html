@@ -485,19 +485,34 @@
         //   `sites` nunca recebe required -> vive dentro do <details> do bloco 7, que o usuario
         //   pode fechar; required ali barra o submit num controle nao focalizavel e nada
         //   aparece na tela. `alvo_relacao` NAO esta isento: nao esta num <details>.
+        // O estado sai do que esta :checked no grupo, nao do alvo do evento, e e derivado
+        // tambem na carga e em cada 'pageshow'. Na restauracao de formulario do navegador
+        // (preencher, sair, voltar) o radio volta marcado SEM disparar 'change': derivando
+        // so do evento, `alvo_relacao` ficaria escondido e dispensavel num pedido de analise
+        // de terceiro, que e justamente o campo que registra a base do tratamento (spec 6.1).
+        var revelacoes = [];
         form.querySelectorAll('[data-reveal]').forEach(function (ctrl) {
             var target = document.querySelector(ctrl.getAttribute('data-reveal'));
             var when = ctrl.getAttribute('data-reveal-when');
             var invert = ctrl.hasAttribute('data-reveal-invert');
             var field = target.querySelector('input, textarea, select');
             var togglesRequired = field.name !== 'sites';
-            ctrl.addEventListener('change', function (e) {
-                var on = invert ? e.target.value !== when : e.target.value === when;
+            function sync() {
+                var escolhido = ctrl.tagName === 'SELECT' ? ctrl : ctrl.querySelector('input:checked');
+                // Sem nada escolhido o condicional fica escondido, inclusive sob invert.
+                var on = !escolhido ? false
+                    : (invert ? escolhido.value !== when : escolhido.value === when);
                 target.hidden = !on;
                 if (togglesRequired) field.required = on;
                 if (!on) field.value = '';
-            });
+            }
+            ctrl.addEventListener('change', sync);
+            revelacoes.push(sync);
+            sync();
         });
+        // 'pageshow' cobre as duas ordens possiveis: restauracao do bfcache (sem reexecutar
+        // script) e restauracao de valores que chegue depois deste script.
+        addEventListener('pageshow', function () { revelacoes.forEach(function (s) { s(); }); });
 
         // 'required' num checkbox exige aquela caixa, nao o grupo, e o HTML nao tem equivalente
         // nativo para "ao menos uma". setCustomValidity na primeira caixa faz o proprio navegador
@@ -563,14 +578,18 @@
         // Sem o getAll, 13 das 14 preocupacoes desapareceriam em silencio.
         var MULTI = { preocupacao: 1, incidente: 1 };
 
+        // Tres textareas pedem "um por linha" (emails_outros, rs_outras, sites) e o corpo do
+        // e-mail e linha-a-linha: o achatamento vale para o campo base, nao so para o extra.
+        function achata(s) { return s.replace(/\s*\n\s*/g, ', '); }
+
         function buildMessage(data) {
             return MESSAGE_LINES.map(function (line) {
                 if (line.length === 1) return line[0];
-                var value = MULTI[line[1]]
+                var value = achata(MULTI[line[1]]
                     ? data.getAll(line[1]).join('; ')
-                    : (data.get(line[1]) || '').trim();
-                var extra = line[2] ? (data.get(line[2]) || '').trim() : '';
-                if (extra) value += ' (' + extra.replace(/\s*\n\s*/g, ', ') + ')';
+                    : (data.get(line[1]) || '').trim());
+                var extra = line[2] ? achata((data.get(line[2]) || '').trim()) : '';
+                if (extra) value += ' (' + extra + ')';
                 return line[0] + ': ' + value;
             }).join('\n');
         }
@@ -627,6 +646,10 @@
                 'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') || {}).value || ''
             };
 
+            // O try cobre SO a requisicao e a leitura do veredito. Se a limpeza pos-sucesso
+            // estourasse aqui dentro, um lead ja gravado no servidor viraria "erro de conexao"
+            // na tela, o botao reabriria e o cliente enviaria de novo: lead duplicado.
+            var veredito;
             try {
                 var response = await fetch(form.action, {
                     method: 'POST',
@@ -635,36 +658,39 @@
                 });
                 // Ler o corpo antes de declarar sucesso: sem isto, recusa do servidor
                 // (captcha, rate limit, e-mail descartavel) viraria mensagem verde.
-                var veredito = await response.json().catch(function () { return null; });
-
-                if (!veredito || veredito.result !== 'success') {
-                    showMessage(RECUSA[veredito && veredito.reason] ||
-                        'Não foi possível enviar agora. Tente novamente em instantes ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
-                    restore();
-                    return;
-                }
-
-                // Track conversion
-                window.dataLayer = window.dataLayer || [];
-                window.dataLayer.push({
-                    event: 'form_submit',
-                    form_id: 'diagnostico-presenca-digital',
-                    form_type: 'lp_lead'
-                });
-
-                showMessage('Pré-diagnóstico enviado. Vamos analisar as respostas e retornar com o escopo da análise.', 'success');
-                form.reset();
-                form.querySelectorAll('.cond').forEach(function (c) {
-                    c.hidden = true;
-                    c.querySelector('input, textarea, select').required = false;
-                });
-                requireOne.forEach(function (sync) { sync(); });
-                btn.innerHTML = originalBtn;
-                btn.disabled = true;
+                veredito = await response.json().catch(function () { return null; });
             } catch (err) {
+                if (window.console) console.error('[diag-presenca] falha no envio:', err);
                 showMessage('Erro de conexão. Tente novamente ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
                 restore();
+                return;
             }
+
+            if (!veredito || veredito.result !== 'success') {
+                showMessage(RECUSA[veredito && veredito.reason] ||
+                    'Não foi possível enviar agora. Tente novamente em instantes ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
+                restore();
+                return;
+            }
+
+            // O lead ja esta gravado: a confirmacao e a limpeza vem primeiro, e o push de
+            // analytics por ultimo. Assim um GTM que estoure nao rouba a mensagem verde.
+            showMessage('Pré-diagnóstico enviado. Vamos analisar as respostas e retornar com o escopo da análise.', 'success');
+            form.reset();
+            // Os dois condicionais e o grupo do bloco 9 voltam ao estado derivado, pela mesma
+            // funcao de sempre: o reset descheca os radios e o sync conclui o resto.
+            revelacoes.forEach(function (sync) { sync(); });
+            requireOne.forEach(function (sync) { sync(); });
+            btn.innerHTML = originalBtn;
+            btn.disabled = true;
+
+            // Track conversion
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({
+                event: 'form_submit',
+                form_id: 'diagnostico-presenca-digital',
+                form_type: 'lp_lead'
+            });
         });
     })();
     </script>
