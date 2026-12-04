@@ -452,6 +452,222 @@
     });
     </script>
 
+    <script>
+    (function () {
+        var form = document.getElementById('diagForm');
+        var btn = form.querySelector('button[type="submit"]');
+        var msgDiv = document.getElementById('formMessage');
+        var originalBtn = btn.innerHTML;
+
+        // IP: /cdn-cgi/trace (Cloudflare), ja liberado por 'self' na CSP.
+        fetch('/cdn-cgi/trace', { cache: 'no-store' })
+            .then(function (r) { return r.text(); })
+            .then(function (t) {
+                var m = t.match(/(?:^|\n)ip=([^\n]+)/);
+                document.getElementById('ip').value = m ? m[1].trim() : '';
+            })
+            .catch(function () {});
+
+        // fpr: segunda metade da chave do rate limit do servidor (par ip+fpr).
+        (function () {
+            var k = 'ib_fpr', v = localStorage.getItem(k);
+            if (!v) {
+                try { v = crypto.randomUUID(); } catch (e) { v = Math.random().toString(36).slice(2); }
+                localStorage.setItem(k, v);
+            }
+            document.getElementById('fpr').value = v;
+        })();
+
+        // Campos condicionais: 'required' alternado junto com 'hidden'. Um campo escondido
+        // e required travaria checkValidity() sem nada visivel na tela para o usuario corrigir.
+        // Duas regras proprias desta pagina, pedidas pelos comentarios do HTML:
+        //   data-reveal-invert -> revela quando o valor NAO e o de data-reveal-when (bloco 2).
+        //   `sites` nunca recebe required -> vive dentro do <details> do bloco 7, que o usuario
+        //   pode fechar; required ali barra o submit num controle nao focalizavel e nada
+        //   aparece na tela. `alvo_relacao` NAO esta isento: nao esta num <details>.
+        form.querySelectorAll('[data-reveal]').forEach(function (ctrl) {
+            var target = document.querySelector(ctrl.getAttribute('data-reveal'));
+            var when = ctrl.getAttribute('data-reveal-when');
+            var invert = ctrl.hasAttribute('data-reveal-invert');
+            var field = target.querySelector('input, textarea, select');
+            var togglesRequired = field.name !== 'sites';
+            ctrl.addEventListener('change', function (e) {
+                var on = invert ? e.target.value !== when : e.target.value === when;
+                target.hidden = !on;
+                if (togglesRequired) field.required = on;
+                if (!on) field.value = '';
+            });
+        });
+
+        // 'required' num checkbox exige aquela caixa, nao o grupo, e o HTML nao tem equivalente
+        // nativo para "ao menos uma". setCustomValidity na primeira caixa faz o proprio navegador
+        // barrar o submit e levar o foco ao bloco.
+        var requireOne = [];
+        form.querySelectorAll('[data-require-one]').forEach(function (group) {
+            var boxes = Array.prototype.slice.call(
+                group.querySelectorAll('input[type="checkbox"][name="' + group.getAttribute('data-require-one') + '"]'));
+            if (!boxes.length) return;
+            function sync() {
+                var marcada = boxes.some(function (b) { return b.checked; });
+                boxes[0].setCustomValidity(marcada ? '' : 'Selecione ao menos uma opção.');
+            }
+            boxes.forEach(function (b) { b.addEventListener('change', sync); });
+            requireOne.push(sync);
+            sync();
+        });
+
+        // Ordem dos rotulos no corpo do e-mail. Terceiro item = campo complementar,
+        // anexado entre parenteses quando preenchido. Linha de 1 item = cabecalho de bloco.
+        var MESSAGE_LINES = [
+            ['— 1. Dados para contato —'],
+            ['Cargo ou atividade', 'cargo'],
+            ['— 2. Quem será analisado —'],
+            ['Alvo', 'alvo', 'alvo_relacao'],
+            ['— 3. Nome utilizado publicamente —'],
+            ['Nome da pessoa analisada', 'nome_analisado'],
+            ['Nome público ou profissional', 'nome_publico'],
+            ['Outras formas do nome', 'nome_variacoes'],
+            ['— 4. Localização profissional —'],
+            ['Cidade ou Estado', 'cidade_uf'],
+            ['País principal', 'pais'],
+            ['— 5. E-mails relacionados —'],
+            ['E-mail principal', 'email_principal'],
+            ['Outros e-mails', 'emails_outros'],
+            ['— 6. Redes sociais —'],
+            ['Instagram', 'rs_instagram'],
+            ['LinkedIn', 'rs_linkedin'],
+            ['Facebook', 'rs_facebook'],
+            ['X', 'rs_x'],
+            ['TikTok', 'rs_tiktok'],
+            ['YouTube', 'rs_youtube'],
+            ['Outras plataformas', 'rs_outras'],
+            ['— 7. Sites e domínios —'],
+            ['Possui site ou domínio', 'tem_site', 'sites'],
+            ['— 8. Exposição percebida —'],
+            ['Exposição na internet', 'exposicao'],
+            ['— 9. Preocupação principal —'],
+            ['Preocupações', 'preocupacao', 'preocupacao_outro'],
+            ['— 10. Incidentes —'],
+            ['Incidentes', 'incidente', 'incidente_detalhe'],
+            ['— 11. Verificações pedidas —'],
+            ['A verificar', 'verificar'],
+            ['— 12. Análise procurada —'],
+            ['Análise', 'analise'],
+            ['— 13. Urgência —'],
+            ['Urgência', 'urgencia'],
+            ['— 14. Informações adicionais —'],
+            ['Contexto adicional', 'adicional']
+        ];
+
+        // Grupos de multipla escolha: data.get() devolve so o PRIMEIRO valor marcado.
+        // Sem o getAll, 13 das 14 preocupacoes desapareceriam em silencio.
+        var MULTI = { preocupacao: 1, incidente: 1 };
+
+        function buildMessage(data) {
+            return MESSAGE_LINES.map(function (line) {
+                if (line.length === 1) return line[0];
+                var value = MULTI[line[1]]
+                    ? data.getAll(line[1]).join('; ')
+                    : (data.get(line[1]) || '').trim();
+                var extra = line[2] ? (data.get(line[2]) || '').trim() : '';
+                if (extra) value += ' (' + extra.replace(/\s*\n\s*/g, ', ') + ')';
+                return line[0] + ': ' + value;
+            }).join('\n');
+        }
+
+        var RECUSA = {
+            captcha:          'Falha na verificação anti-robô. Recarregue a página e tente de novo.',
+            rate_limited:     'Muitos envios deste acesso. Tente novamente em uma hora.',
+            replay:           'Este formulário já foi enviado. Recarregue a página.',
+            // Texto proprio desta pagina: aqui o e-mail pessoal e liberado por desenho, e este
+            // codigo so aparece quando a excecao do servidor falhou. A mensagem herdada mandaria
+            // o usuario fazer exatamente o que esta pagina existe para nao exigir.
+            personal_email:   'Não foi possível validar seu envio agora. Recarregue a página e tente de novo, ou fale com a gente pelo WhatsApp (11) 99361-9947.',
+            disposable_email: 'E-mails temporários não são aceitos.',
+            invalid_email:    'Informe um e-mail válido.'
+        };
+
+        function showMessage(text, type) {
+            msgDiv.style.display = 'block';
+            msgDiv.style.background = type === 'success' ? 'rgba(16,185,129,.2)' : 'rgba(239,68,68,.2)';
+            msgDiv.style.color = type === 'success' ? '#10B981' : '#EF4444';
+            msgDiv.style.border = '1px solid ' + (type === 'success' ? '#10B981' : '#EF4444');
+            msgDiv.textContent = text;
+            msgDiv.focus();
+        }
+
+        function restore() {
+            btn.disabled = false;
+            btn.innerHTML = originalBtn;
+            // O token do Turnstile vale 1x: sem reset, corrigir um campo e reenviar cairia
+            // em 'replay' e o cliente teria de recarregar e repreencher as 45 respostas.
+            if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
+        }
+
+        // Um unico handler de submit. Um segundo consumiria o token de uso unico.
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch" style="animation:spin 1s linear infinite"></i> Enviando...';
+
+            var data = new FormData(form);
+            var payload = {
+                name: (data.get('nome') || '').trim(),
+                email: (data.get('email') || '').trim(),
+                phone: (data.get('telefone') || '').replace(/\D/g, ''),
+                empresa: (data.get('empresa') || '').trim(),
+                servico: 'Pré-Diagnóstico Presença Digital',
+                origem: 'Diagnóstico Presença Digital',
+                message: buildMessage(data),
+                terms: 'Aceito',
+                ip: document.getElementById('ip').value || '',
+                fpr: document.getElementById('fpr').value || '',
+                honeypot: data.get('honeypot') || '',
+                'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') || {}).value || ''
+            };
+
+            try {
+                var response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams(payload).toString()
+                });
+                // Ler o corpo antes de declarar sucesso: sem isto, recusa do servidor
+                // (captcha, rate limit, e-mail descartavel) viraria mensagem verde.
+                var veredito = await response.json().catch(function () { return null; });
+
+                if (!veredito || veredito.result !== 'success') {
+                    showMessage(RECUSA[veredito && veredito.reason] ||
+                        'Não foi possível enviar agora. Tente novamente em instantes ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
+                    restore();
+                    return;
+                }
+
+                // Track conversion
+                window.dataLayer = window.dataLayer || [];
+                window.dataLayer.push({
+                    event: 'form_submit',
+                    form_id: 'diagnostico-presenca-digital',
+                    form_type: 'lp_lead'
+                });
+
+                showMessage('Pré-diagnóstico enviado. Vamos analisar as respostas e retornar com o escopo da análise.', 'success');
+                form.reset();
+                form.querySelectorAll('.cond').forEach(function (c) {
+                    c.hidden = true;
+                    c.querySelector('input, textarea, select').required = false;
+                });
+                requireOne.forEach(function (sync) { sync(); });
+                btn.innerHTML = originalBtn;
+                btn.disabled = true;
+            } catch (err) {
+                showMessage('Erro de conexão. Tente novamente ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
+                restore();
+            }
+        });
+    })();
+    </script>
     <script src="/js/cookie-consent.min.js" defer></script>
     <script>/* ponytail: Turnstile sob demanda no 1o foco em form; teto: submit <2s apos o foco pode ir sem token */(function(){var d=0;function l(e){if(d||!e.target||!e.target.closest||!e.target.closest('form'))return;d=1;var s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js';document.head.appendChild(s)}addEventListener('focusin',l,true);addEventListener('pointerdown',l,true)})();</script>
 </body>
