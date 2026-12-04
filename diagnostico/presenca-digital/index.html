@@ -246,11 +246,22 @@
                             <summary>Bloco 7 de 14 · Sites e domínios relacionados <span class="opt-tag">opcional</span></summary>
 
                             <div class="q">
-                                <span class="q-label">Possui site pessoal, profissional, empresarial, blog ou domínio?</span>
-                                <div class="q-options inline" data-reveal="#cond-sites" data-reveal-when="Sim">
+                                <span class="q-label" id="t7">Possui site pessoal, profissional, empresarial, blog ou domínio?</span>
+                                <div class="q-options inline" data-reveal="#cond-sites" data-reveal-when="Sim" role="radiogroup" aria-labelledby="t7">
                                     <label class="opt"><input type="radio" name="tem_site" value="Não"> Não.</label>
                                     <label class="opt"><input type="radio" name="tem_site" value="Sim"> Sim.</label>
                                 </div>
+                                <!-- ATENCAO (Task 5): `sites` NUNCA pode receber `required`. O handler do
+                                     molde faz `field.required = on` ao revelar; aqui isso poria um controle
+                                     obrigatorio DENTRO do elemento `details` do bloco 7, que o usuario pode fechar.
+                                     Caminho real: abrir o bloco 7, marcar "Sim", fechar sem preencher,
+                                     enviar -> o navegador barra o submit num controle nao focalizavel e NADA
+                                     aparece na tela. Falha silenciosa, que o spec lista como anti-objetivo.
+                                     O bloco 7 e opcional por desenho (spec 8.2) e "Sim" sem dominio listado
+                                     ja informa o analista. Exima este campo do toggle de `required`.
+                                     NAO vale para `alvo_relacao` (bloco 2): aquele fica condicionalmente
+                                     obrigatorio, nao esta dentro de um `details` e registra a relacao
+                                     declarada com o terceiro analisado (spec 6.1). -->
                                 <div class="cond" id="cond-sites" hidden>
                                     <label class="form-label" for="sites">Informe:</label>
                                     <textarea id="sites" name="sites" class="form-textarea" maxlength="200" placeholder="Um domínio ou endereço por linha"></textarea>
@@ -282,7 +293,7 @@
                             <div class="q">
                                 <!-- data-require-one: grupo de checkbox exige ao menos 1 (spec 8.3). HTML nao tem isso nativo. -->
                                 <div class="q-options" data-require-one="preocupacao" role="group" aria-labelledby="t9">
-                                    <label class="opt"><input type="checkbox" name="preocupacao" value="O que existe sobre mim"> Quero saber o que existe sobre mim na internet.</label>
+                                    <label class="opt"><input type="checkbox" name="preocupacao" value="Saber o que existe sobre mim"> Quero saber o que existe sobre mim na internet.</label>
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="Dados publicamente expostos"> Quero entender quanto dos meus dados está publicamente exposto.</label>
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="Reputação digital"> Tenho preocupação com minha reputação digital.</label>
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="Notícias negativas"> Existem notícias ou publicações negativas.</label>
@@ -354,7 +365,7 @@
                                     <label class="opt"><input type="radio" name="analise" value="Análise de exposição e segurança digital"> Análise de exposição e segurança digital.</label>
                                     <label class="opt"><input type="radio" name="analise" value="Análise completa OSINT"> Análise completa OSINT.</label>
                                     <label class="opt"><input type="radio" name="analise" value="Monitoramento contínuo"> Monitoramento contínuo.</label>
-                                    <label class="opt"><input type="radio" name="analise" value="Quer recomendação"> Ainda não sei e gostaria de uma recomendação.</label>
+                                    <label class="opt"><input type="radio" name="analise" value="Pede recomendação"> Ainda não sei e gostaria de uma recomendação.</label>
                                 </div>
                             </div>
                         </div>
