@@ -100,7 +100,6 @@
                         <!-- ============ BLOCO 1 ============ -->
                         <div class="block">
                             <div class="block-title">Bloco 1 de 14 · Dados para contato</div>
-                            <div class="block-sub">Com quem falamos sobre a pré-análise.</div>
 
                             <div class="form-group">
                                 <label class="form-label" for="nome">Nome completo *</label>
@@ -130,12 +129,11 @@
 
                         <!-- ============ BLOCO 2 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 2 de 14 · Quem será analisado?</div>
+                            <div class="block-title" id="t2">Bloco 2 de 14 · Quem será analisado? *</div>
 
                             <div class="q">
-                                <span class="q-label">Quem será analisado? *</span>
                                 <!-- data-reveal-invert: revela quando o valor NAO e o de data-reveal-when (spec 6.1: alvo_relacao e obrigatorio se alvo != "Eu mesmo"). -->
-                                <div class="q-options" data-reveal="#cond-alvo-relacao" data-reveal-when="Eu mesmo" data-reveal-invert>
+                                <div class="q-options" data-reveal="#cond-alvo-relacao" data-reveal-when="Eu mesmo" data-reveal-invert role="radiogroup" aria-labelledby="t2">
                                     <label class="opt"><input type="radio" name="alvo" value="Eu mesmo" required> Eu mesmo.</label>
                                     <label class="opt"><input type="radio" name="alvo" value="Executivo ou sócio"> Executivo ou sócio da minha organização.</label>
                                     <label class="opt"><input type="radio" name="alvo" value="Pessoa representada ou autorizada"> Pessoa representada ou autorizada.</label>
@@ -260,11 +258,10 @@
 
                         <!-- ============ BLOCO 8 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 8 de 14 · Como você considera sua exposição na internet?</div>
+                            <div class="block-title" id="t8">Bloco 8 de 14 · Como você considera sua exposição na internet? *</div>
 
                             <div class="q">
-                                <span class="q-label">Como você considera sua exposição na internet? *</span>
-                                <div class="q-options">
+                                <div class="q-options" role="radiogroup" aria-labelledby="t8">
                                     <label class="opt"><input type="radio" name="exposicao" value="Muito baixa" required> Muito baixa, praticamente não apareço.</label>
                                     <label class="opt"><input type="radio" name="exposicao" value="Baixa"> Baixa.</label>
                                     <label class="opt"><input type="radio" name="exposicao" value="Moderada"> Moderada.</label>
@@ -277,13 +274,12 @@
 
                         <!-- ============ BLOCO 9 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 9 de 14 · Qual é sua principal preocupação?</div>
+                            <div class="block-title" id="t9">Bloco 9 de 14 · Qual é sua principal preocupação? *</div>
                             <div class="block-sub">Selecione todas as opções relevantes.</div>
 
                             <div class="q">
-                                <span class="q-label">Qual é sua principal preocupação? *</span>
                                 <!-- data-require-one: grupo de checkbox exige ao menos 1 (spec 8.3). HTML nao tem isso nativo. -->
-                                <div class="q-options" data-require-one="preocupacao">
+                                <div class="q-options" data-require-one="preocupacao" role="group" aria-labelledby="t9">
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="O que existe sobre mim"> Quero saber o que existe sobre mim na internet.</label>
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="Dados publicamente expostos"> Quero entender quanto dos meus dados está publicamente exposto.</label>
                                     <label class="opt"><input type="checkbox" name="preocupacao" value="Reputação digital"> Tenho preocupação com minha reputação digital.</label>
@@ -309,11 +305,10 @@
 
                         <!-- ============ BLOCO 10 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 10 de 14 · Já ocorreu algum incidente?</div>
+                            <div class="block-title" id="t10">Bloco 10 de 14 · Já ocorreu algum incidente?</div>
 
                             <div class="q">
-                                <span class="q-label">Já ocorreu algum incidente?</span>
-                                <div class="q-options">
+                                <div class="q-options" role="group" aria-labelledby="t10">
                                     <label class="opt"><input type="checkbox" name="incidente" value="Não"> Não.</label>
                                     <label class="opt"><input type="checkbox" name="incidente" value="Não tenho conhecimento"> Não tenho conhecimento.</label>
                                     <label class="opt"><input type="checkbox" name="incidente" value="Perfil falso"> Perfil falso.</label>
@@ -338,21 +333,19 @@
 
                         <!-- ============ BLOCO 11 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 11 de 14 · Existem informações específicas que você gostaria que fossem verificadas?</div>
+                            <label class="block-title" for="verificar">Bloco 11 de 14 · Existem informações específicas que você gostaria que fossem verificadas?</label>
 
                             <div class="form-group">
-                                <label class="form-label" for="verificar">Existem informações específicas que você gostaria que fossem verificadas?</label>
                                 <textarea id="verificar" name="verificar" class="form-textarea" maxlength="300" placeholder="Opcional"></textarea>
                             </div>
                         </div>
 
                         <!-- ============ BLOCO 12 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 12 de 14 · Qual análise você procura?</div>
+                            <div class="block-title" id="t12">Bloco 12 de 14 · Qual análise você procura? *</div>
 
                             <div class="q">
-                                <span class="q-label">Qual análise você procura? *</span>
-                                <div class="q-options">
+                                <div class="q-options" role="radiogroup" aria-labelledby="t12">
                                     <label class="opt"><input type="radio" name="analise" value="Conhecer exposição atual" required> Apenas conhecer minha exposição atual.</label>
                                     <label class="opt"><input type="radio" name="analise" value="Diagnóstico de presença digital"> Diagnóstico de presença digital.</label>
                                     <label class="opt"><input type="radio" name="analise" value="Análise de risco reputacional"> Análise de risco reputacional.</label>
@@ -366,12 +359,11 @@
 
                         <!-- ============ BLOCO 13 ============ -->
                         <div class="block">
-                            <div class="block-title">Bloco 13 de 14 · Qual é o grau de urgência?</div>
+                            <div class="block-title" id="t13">Bloco 13 de 14 · Qual é o grau de urgência? *</div>
 
                             <div class="q">
-                                <span class="q-label">Qual é o grau de urgência? *</span>
                                 <p class="block-note">Casos envolvendo ameaça ou risco imediato à integridade física não devem depender exclusivamente deste formulário e devem ser encaminhados aos canais competentes.</p>
-                                <div class="q-options">
+                                <div class="q-options" role="radiogroup" aria-labelledby="t13">
                                     <label class="opt"><input type="radio" name="urgencia" value="Apenas preventivo" required> Apenas preventivo.</label>
                                     <label class="opt"><input type="radio" name="urgencia" value="Nos próximos dias"> Gostaria da análise nos próximos dias.</label>
                                     <label class="opt"><input type="radio" name="urgencia" value="Preocupação atual"> Existe uma preocupação atual.</label>
