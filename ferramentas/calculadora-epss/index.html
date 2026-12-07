@@ -41,7 +41,7 @@
 
     <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-        {"@type":"Question","name":"O que é EPSS?","acceptedAnswer":{"@type":"Answer","text":"EPSS (Exploit Prediction Scoring System) é um modelo da FIRST.org que estima a probabilidade de uma CVE ser explorada in-the-wild nos próximos 30 dias. Retorna duas métricas: probability (0.0 a 1.0) e percentile (posição relativa entre todas as CVEs). É reavaliado diariamente com base em sinais como código de exploit público, menção em mídia/social, presença em pacotes ofensivos, idade da vulnerabilidade e características do CWE."}},
+        {"@type":"Question","name":"O que é EPSS?","acceptedAnswer":{"@type":"Answer","text":"EPSS (Exploit Prediction Scoring System) é um modelo mantido pela FIRST, com scores gerados pela Empirical Security, que estima a probabilidade de uma CVE ser explorada in-the-wild nos próximos 30 dias. Retorna duas métricas: probability (0.0 a 1.0) e percentile (posição relativa entre todas as CVEs). É reavaliado diariamente."}},
         {"@type":"Question","name":"Como combinar EPSS, CVSS e KEV?","acceptedAnswer":{"@type":"Answer","text":"CVSS mede severidade técnica (impacto + facilidade). EPSS estima probabilidade de exploração. KEV (CISA) lista CVEs comprovadamente exploradas no campo. Uma regra prática de priorização: KEV = patch agora (prazo regulatório existe); EPSS ≥ 10% AND CVSS ≥ 7 = janela de uma semana; EPSS ≥ 1% = ciclo padrão; EPSS < 1% AND CVSS < 7 = acompanhar com risco aceito. Use sempre os três juntos para evitar dois erros opostos: priorizar por CVSS sem contexto de exploração, ou ignorar CVSS porque o EPSS é baixo em CVEs de impacto crítico."}},
         {"@type":"Question","name":"De onde vêm os dados desta página?","acceptedAnswer":{"@type":"Answer","text":"A consulta é feita em tempo real contra a API pública da FIRST.org (api.first.org/data/v1/epss). Não armazenamos nada — a chamada sai do seu navegador. Quando a API está fora do ar ou sua rede bloqueia, é possível colar manualmente o JSON retornado por outra ferramenta (ex.: VulnCheck, Vulners) e a página interpretará o resultado."}},
         {"@type":"Question","name":"Os percentis EPSS são absolutos ou relativos?","acceptedAnswer":{"@type":"Answer","text":"Relativos. Percentil 97 significa que a CVE consultada tem probabilidade maior do que 97% das CVEs no catálogo. Como o universo de CVEs cresce, percentis tendem a se reorganizar — não use percentil como número absoluto entre datas distantes; use probability se quiser comparar ao longo do tempo."}},
@@ -173,7 +173,7 @@
             <span class="article-category">Ferramenta</span>
             <h1>Calculadora EPSS: probabilidade de exploração de CVEs</h1>
             <div class="article-meta">
-                <span><i class="fas fa-chart-line"></i> EPSS v3 (FIRST.org)</span>
+                <span><i class="fas fa-chart-line"></i> EPSS v5 (FIRST.org)</span>
                 <span><i class="fas fa-bolt"></i> Tempo real</span>
                 <span><i class="fas fa-layer-group"></i> Em lote</span>
             </div>
@@ -196,7 +196,7 @@
 
             <div class="ep-intro">
                 <h2 style="color:#F1F5F9;font-family:Montserrat,sans-serif;font-size:1.35rem;margin:0 0 .6rem">O que é EPSS?</h2>
-                <p>O <strong>EPSS</strong> (Exploit Prediction Scoring System) é um modelo da FIRST.org que estima a probabilidade de uma vulnerabilidade ser explorada em ataques reais nos próximos 30 dias. O resultado é um valor de 0 a 1: um EPSS de 0,42 significa 42% de chance. Serve para priorizar patches por risco real de exploração, não por severidade teórica.</p>
+                <p>O <strong>EPSS</strong> (Exploit Prediction Scoring System) é um modelo mantido pela FIRST, com scores gerados pela Empirical Security, que estima a probabilidade de uma vulnerabilidade ser explorada em ataques reais nos próximos 30 dias. O resultado é um valor de 0 a 1: um EPSS de 0,42 significa 42% de chance. Serve para priorizar patches por risco real de exploração, não por severidade teórica.</p>
                 <p>Esta calculadora consulta o EPSS de uma ou mais CVEs em tempo real, direto da API pública da FIRST.org. Use combinando com <a href="../calculadora-cvss/" style="color:#60A5FA">CVSS</a> (severidade) e <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener" style="color:#60A5FA">KEV da CISA</a> (exploração confirmada) para decisões de priorização.</p>
             </div>
 
@@ -238,7 +238,7 @@ CVE-2023-46604</textarea>
                 <h2 style="color:#F1F5F9;font-family:Montserrat,sans-serif;margin-bottom:1rem"><i class="fas fa-question-circle" style="color:#60A5FA"></i> Perguntas frequentes</h2>
 
                 <details><summary>O que é EPSS?</summary>
-                    <p>EPSS (Exploit Prediction Scoring System) é um modelo da FIRST.org que estima a probabilidade de uma CVE ser explorada in-the-wild nos próximos 30 dias. Retorna duas métricas: <code>probability</code> (0.0 a 1.0) e <code>percentile</code> (posição relativa entre todas as CVEs). É reavaliado diariamente.</p>
+                    <p>EPSS (Exploit Prediction Scoring System) é um modelo mantido pela FIRST, com scores gerados pela Empirical Security, que estima a probabilidade de uma CVE ser explorada in-the-wild nos próximos 30 dias. Retorna duas métricas: <code>probability</code> (0.0 a 1.0) e <code>percentile</code> (posição relativa entre todas as CVEs). É reavaliado diariamente.</p>
                 </details>
 
                 <details><summary>Como combinar EPSS, CVSS e KEV?</summary>
