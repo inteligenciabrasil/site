@@ -386,12 +386,34 @@
             msgDiv.focus();
         }
 
-        function restore() {
+        function tokenAtual() {
+            var el = document.querySelector('[name="cf-turnstile-response"]');
+            return el ? (el.value || '') : '';
+        }
+
+        // O campo do token fica VAZIO em duas janelas medidas em producao:
+        // ~10s a cada renovacao automatica do widget e ~7s depois de um reset.
+        // Mandar string vazia nessa janela e recusa certa com 'captcha'.
+        function esperarToken(limiteMs) {
+            return new Promise(function (resolve) {
+                var fim = Date.now() + limiteMs;
+                (function tenta() {
+                    var t = tokenAtual();
+                    if (t || Date.now() >= fim) return resolve(t);
+                    setTimeout(tenta, 250);
+                })();
+            });
+        }
+
+        function restore(resetarCaptcha) {
             btn.disabled = false;
             btn.innerHTML = originalBtn;
             // O token do Turnstile vale 1x: sem reset, corrigir o e-mail e reenviar cairia
             // em 'replay' e o cliente teria de recarregar e repreencher as 19 respostas.
-            if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
+            // So resetar quando o token foi REALMENTE consumido pelo servidor.
+            // Resetar sem consumo abre uma janela de ~7s com o campo vazio, que e
+            // exatamente quando o cliente reenvia depois de ver a mensagem de erro.
+            if (resetarCaptcha && window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
         }
 
         // Um unico handler de submit. Um segundo consumiria o token de uso unico.
@@ -400,6 +422,16 @@
 
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-circle-notch" style="animation:spin 1s linear infinite"></i> Enviando...';
+
+
+            // Sem token nao adianta enviar: o servidor recusaria com 'captcha'.
+            // Esperar e nao resetar — resetar aqui so alongaria a espera.
+            var tokenCaptcha = await esperarToken(12000);
+            if (!tokenCaptcha) {
+                showMessage('A verificação de segurança ainda está carregando. Aguarde alguns segundos e envie de novo — suas respostas continuam preenchidas.', 'error');
+                restore(false);
+                return;
+            }
 
             var data = new FormData(form);
             var payload = {
@@ -414,7 +446,7 @@
                 ip: document.getElementById('ip').value || '',
                 fpr: document.getElementById('fpr').value || '',
                 honeypot: data.get('honeypot') || '',
-                'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') || {}).value || ''
+                'cf-turnstile-response': tokenCaptcha
             };
 
             try {
@@ -430,7 +462,7 @@
                 if (!veredito || veredito.result !== 'success') {
                     showMessage(RECUSA[veredito && veredito.reason] ||
                         'Não foi possível enviar agora. Tente novamente em instantes ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
-                    restore();
+                    restore(true);
                     return;
                 }
 
@@ -452,7 +484,7 @@
                 btn.disabled = true;
             } catch (err) {
                 showMessage('Erro de conexão. Tente novamente ou fale com a gente pelo WhatsApp (11) 99361-9947.', 'error');
-                restore();
+                restore(true);
             }
         });
     })();
