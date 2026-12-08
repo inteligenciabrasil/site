@@ -273,7 +273,7 @@
                         </div>
 
                         <!-- SEC-FORM-V1 -->
-                        <div class="cf-turnstile" data-sitekey="0x4AAAAAAEr8u6noYgM9vDoS" data-action="lead-lp" data-size="flexible" data-appearance="interaction-only"></div>
+                        <div class="cf-turnstile" data-sitekey="0x4AAAAAAEr8u6noYgM9vDoS" data-action="lead-lp" data-size="flexible" data-error-callback="tsErro" data-expired-callback="tsExpirado" data-timeout-callback="tsTimeout"></div>
                         <!-- /SEC-FORM-V1 -->
 
                         <label class="consent">
@@ -377,14 +377,36 @@
             invalid_email:    'Informe um e-mail válido.'
         };
 
-        function showMessage(text, type) {
+        function showMessage(text, type, naoFocar) {
             msgDiv.style.display = 'block';
             msgDiv.style.background = type === 'success' ? 'rgba(16,185,129,.2)' : 'rgba(239,68,68,.2)';
             msgDiv.style.color = type === 'success' ? '#10B981' : '#EF4444';
             msgDiv.style.border = '1px solid ' + (type === 'success' ? '#10B981' : '#EF4444');
             msgDiv.textContent = text;
-            msgDiv.focus();
+            if (!naoFocar) msgDiv.focus();
         }
+
+        // O Turnstile falhava em SILENCIO: sem error/expired/timeout-callback, um
+        // bloqueador ou proxy derrubava o widget e a pagina nao dizia nada.
+        window.__tsEstado = window.__tsEstado || '';
+        window.tsErro     = function () { window.__tsEstado = 'erro';     window.avisarCaptcha(true); };
+        window.tsExpirado = function () { window.__tsEstado = 'expirado'; };
+        window.tsTimeout  = function () { window.__tsEstado = 'timeout';  window.avisarCaptcha(true); };
+
+        function captchaIndisponivel() {
+            return !window.turnstile ||
+                   window.__tsEstado === 'bloqueado' ||
+                   window.__tsEstado === 'erro';
+        }
+
+        // naoFocar=true para o aviso automatico: roubar o foco de quem esta
+        // digitando no bloco 3 seria pior que o problema.
+        window.avisarCaptcha = function (naoFocar) {
+            showMessage(captchaIndisponivel()
+                ? 'A verificação de segurança não carregou. Quase sempre é bloqueador de anúncios ou de privacidade, VPN ou rede corporativa barrando challenges.cloudflare.com. Libere esta página e envie de novo, ou mande suas respostas pelo WhatsApp (11) 99361-9947 — elas continuam preenchidas aqui.'
+                : 'Conclua a verificação de segurança logo acima do botão e envie de novo — suas respostas continuam preenchidas.',
+                'error', naoFocar);
+        };
 
         function tokenAtual() {
             var el = document.querySelector('[name="cf-turnstile-response"]');
@@ -428,7 +450,9 @@
             // Esperar e nao resetar — resetar aqui so alongaria a espera.
             var tokenCaptcha = await esperarToken(12000);
             if (!tokenCaptcha) {
-                showMessage('A verificação de segurança ainda está carregando. Aguarde alguns segundos e envie de novo — suas respostas continuam preenchidas.', 'error');
+                var alvoW = document.querySelector('.cf-turnstile');
+                if (alvoW) { try { alvoW.scrollIntoView({ block: 'center' }); } catch (e) {} }
+                window.avisarCaptcha(false);
                 restore(false);
                 return;
             }
@@ -491,7 +515,44 @@
     </script>
 
     <script src="/js/cookie-consent.min.js" defer></script>
-    <script>/* ponytail: Turnstile sob demanda no 1o foco em form; teto: submit <2s apos o foco pode ir sem token */(function(){var d=0;function l(e){if(d||!e.target||!e.target.closest||!e.target.closest('form'))return;d=1;var s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js';document.head.appendChild(s)}addEventListener('focusin',l,true);addEventListener('pointerdown',l,true)})();</script>
+    <script>
+/* Carga ANTECIPADA do Turnstile nesta pagina, de proposito.
+   O carregamento sob demanda economizava uma requisicao, mas marcava "ja
+   carreguei" ANTES de saber se o script subiu: bloqueador, VPN ou proxy
+   corporativo derrubavam a injecao e nada tentava de novo nem avisava. Num
+   formulario de 14 blocos o cliente so descobria depois de 10 minutos de
+   preenchimento. Uma requisicao a mais paga esse risco com folga. */
+(function () {
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.defer = true;
+    s.onerror = function () {
+        window.__tsEstado = 'bloqueado';
+        if (window.avisarCaptcha) window.avisarCaptcha(true);
+    };
+    document.head.appendChild(s);
+
+    /* Rede que engole o pedido sem disparar onerror tambem precisa de veredito.
+       Mas o veredito tem de ser REVERSIVEL: em 3G ruim o api.js passa de 10s e
+       um aviso definitivo de "bloqueado" seria pior que o defeito original. */
+    var ini = Date.now(), avisou = false;
+    var vigia = setInterval(function () {
+        if (window.turnstile) {
+            clearInterval(vigia);
+            if (window.__tsEstado === 'bloqueado') window.__tsEstado = '';
+            var m = document.getElementById('formMessage');
+            if (avisou && m) m.style.display = 'none';
+            return;
+        }
+        if (!avisou && Date.now() - ini > 10000) {
+            avisou = true;
+            window.__tsEstado = window.__tsEstado || 'bloqueado';
+            if (window.avisarCaptcha) window.avisarCaptcha(true);
+        }
+        if (Date.now() - ini > 30000) clearInterval(vigia);
+    }, 1000);
+})();
+</script>
 </body>
 
 </html>
