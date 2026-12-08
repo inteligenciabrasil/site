@@ -612,15 +612,19 @@
             msgDiv.style.color = type === 'success' ? '#10B981' : '#EF4444';
             msgDiv.style.border = '1px solid ' + (type === 'success' ? '#10B981' : '#EF4444');
             msgDiv.textContent = text;
+            delete msgDiv.dataset.captcha;
             if (!naoFocar) msgDiv.focus();
         }
 
         // O Turnstile falhava em SILENCIO: sem error/expired/timeout-callback, um
         // bloqueador ou proxy derrubava o widget e a pagina nao dizia nada.
         window.__tsEstado = window.__tsEstado || '';
-        window.tsErro     = function () { window.__tsEstado = 'erro';     window.avisarCaptcha(true); };
+        // Os callbacks SO registram estado. Avisar no instante do evento dava
+        // alarme falso: o widget se recupera sozinho e a mensagem ficava na tela
+        // com token valido. Quem decide avisar e o reconciliador la embaixo.
+        window.tsErro     = function () { window.__tsEstado = 'erro'; };
         window.tsExpirado = function () { window.__tsEstado = 'expirado'; };
-        window.tsTimeout  = function () { window.__tsEstado = 'timeout';  window.avisarCaptcha(true); };
+        window.tsTimeout  = function () { window.__tsEstado = 'timeout'; };
 
         function captchaIndisponivel() {
             return !window.turnstile ||
@@ -635,7 +639,12 @@
                 ? 'A verificação de segurança não carregou. Quase sempre é bloqueador de anúncios ou de privacidade, VPN ou rede corporativa barrando challenges.cloudflare.com. Libere esta página e envie de novo, ou mande suas respostas pelo WhatsApp (11) 99361-9947 — elas continuam preenchidas aqui.'
                 : 'Conclua a verificação de segurança logo acima do botão e envie de novo — suas respostas continuam preenchidas.',
                 'error', naoFocar);
+            msgDiv.dataset.captcha = '1';
         };
+
+        function avisoDeCaptchaNaTela() {
+            return msgDiv.dataset.captcha === '1' && msgDiv.style.display === 'block';
+        }
 
         function tokenAtual() {
             var el = document.querySelector('[name="cf-turnstile-response"]');
@@ -655,6 +664,29 @@
                 })();
             });
         }
+
+        /* O aviso de captcha e reconciliado com a realidade, nao disparado por
+           evento. A janela normal de renovacao do widget mede ~10s com o campo
+           vazio, entao so passa a ser problema depois de 15s sem token — e
+           volta atras sozinho assim que o token reaparece. */
+        var semTokenDesde = 0;
+        setInterval(function () {
+            if (tokenAtual()) {
+                semTokenDesde = 0;
+                if (window.__tsEstado === 'expirado' || window.__tsEstado === 'timeout') {
+                    window.__tsEstado = '';
+                }
+                if (avisoDeCaptchaNaTela()) {
+                    msgDiv.style.display = 'none';
+                    delete msgDiv.dataset.captcha;
+                }
+                return;
+            }
+            if (!semTokenDesde) semTokenDesde = Date.now();
+            if (Date.now() - semTokenDesde > 15000 && !avisoDeCaptchaNaTela()) {
+                window.avisarCaptcha(true);
+            }
+        }, 2000);
 
         function restore(resetarCaptcha) {
             btn.disabled = false;
